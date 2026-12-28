@@ -37,12 +37,6 @@ def phan_nguong_isodata(
     mask = np.where(img_gray > t_hien_tai, 255, 0).astype(np.uint8)
     return t_hien_tai, mask, so_vong_lap
 
-def danh_gia_vung_phan_tach(mask: np.ndarray) -> tuple[float, int]:
-    ty_le_fg = 100.0 * float(np.count_nonzero(mask)) / float(mask.size)
-    num_labels, _ = cv2.connectedComponents(mask)
-    so_vung_lien_thong = max(0, num_labels - 1)  # Trừ nhãn 0 (nền)
-    return ty_le_fg, so_vung_lien_thong
-
 def luu_figure_3_hinh(
     ten_anh: str,
     gray_goc: np.ndarray,
@@ -81,9 +75,8 @@ def xu_ly_thu_muc(input_dir: Path, output_dir: Path) -> None:
 
     dong_bao_cao = [
         "SO SÁNH KẾT QUẢ PHÂN VÙNG OTSU VÀ ISODATA",
-        "=" * 78,
-        f"{'Ảnh':<10} | {'T_Otsu':>7} | {'FG_Otsu(%)':>10} | {'Vùng_Otsu':>9} | {'T_IsoData':>9} | {'FG_Iso(%)':>9} | {'Vùng_Iso':>8} | {'Iter':>4}",
-        "-" * 78,
+        "1. Ngưỡng cuối cùng tìm được:",
+        f"{'Ảnh':<12} | {'T_Otsu':>8} | {'T_IsoData':>10} | {'|ΔT|':>7} | {'Iter':>5}",
     ]
 
     print(f"Đang xử lý {len(image_paths)} ảnh cho Bài 2...")
@@ -96,18 +89,22 @@ def xu_ly_thu_muc(input_dir: Path, output_dir: Path) -> None:
         preprocessed = tien_xu_ly(gray_goc)
         t_otsu, mask_otsu = phan_nguong_otsu(preprocessed)
         t_iso, mask_iso, so_vong_lap = phan_nguong_isodata(preprocessed)
-
-        fg_otsu, vung_otsu = danh_gia_vung_phan_tach(mask_otsu)
-        fg_iso, vung_iso = danh_gia_vung_phan_tach(mask_iso)
+        delta = abs(t_otsu - t_iso)
 
         ten_anh = img_path.stem
         luu_figure_3_hinh(ten_anh, gray_goc, t_otsu, mask_otsu, t_iso, mask_iso, output_dir)
 
-        dong = (
-            f"{ten_anh:<10} | {t_otsu:>7.2f} | {fg_otsu:>10.2f} | {vung_otsu:>9d} | "
-            f"{t_iso:>9.2f} | {fg_iso:>9.2f} | {vung_iso:>8d} | {so_vong_lap:>4d}"
-        )
+        dong = f"{ten_anh:<12} | {t_otsu:>8.2f} | {t_iso:>10.2f} | {delta:>7.2f} | {so_vong_lap:>5d}"
         dong_bao_cao.append(dong)
+
+    dong_bao_cao.extend([
+        "",
+        "2. Độ mịn của vùng đối tượng:",
+        "- (Quan sát trên 3 hình: vùng đối tượng liền mạch hay bị rỗ, ít hay nhiều nhiễu vụn)",
+        "",
+        "3. Khả năng phân tách nền - vật:",
+        "- (Quan sát trên 3 hình: tách tốt hình dáng vật thể hay bị lẫn nền tối/sáng)",
+    ])
 
     noi_dung = "\n".join(dong_bao_cao)
     (output_dir / "so_sanh.txt").write_text(noi_dung, encoding="utf-8")
